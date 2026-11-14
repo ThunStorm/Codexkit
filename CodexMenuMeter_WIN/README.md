@@ -14,6 +14,8 @@ Windows 11 原生托盘计量器。官方 Codex 桌面应用运行时，右下�
 
 ## 构建和真实接口验收
 
+本仓库的本地安装可双击根目录 `Update-Windows.cmd` 一键测试、编译、备份、替换并重启；默认替换仓库上级目录的 `CodexMenuMeter-Windows.exe`。其他目标位置和失败回滚说明见 [部署指南](../docs/DEPLOYMENT.md#更新)。
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Live

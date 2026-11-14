@@ -12,7 +12,17 @@
 
 ### 更新
 
-先在托盘菜单退出 CodexMenuMeter，再用新版 EXE 覆盖原文件并启动。2026-11-14 版本修复零额度字形裁切及 Codex 退出重开后的 `Icon` 已释放异常；无需修改 JIT 调试配置。
+在仓库根目录双击 `Update-Windows.cmd`。它先运行回归测试并编译本地源码，然后停止目标路径下的旧计量器及其 CLI 子进程，用同目录暂存文件替换 EXE，保留 `.bak`，核对 SHA-256 并重启。测试/编译失败不会停止旧程序；替换或启动失败时恢复旧文件。无需关闭 Codex，也不需要管理员权限（安装目录须可写）。
+
+默认目标是仓库上级目录的 `CodexMenuMeter-Windows.exe`，即当前安装路径 `D:\AI Projects\Codex Proj\CodexMenuMeter-Windows.exe`。目标文件必须已存在。其他安装位置可运行：
+
+```powershell
+.\CodexMenuMeter_WIN\update.ps1 -TargetPath 'C:\Users\你的用户名\AppData\Local\CodexMenuMeter\CodexMenuMeter.exe'
+```
+
+每次更新的 `.bak` 保留上一个版本。脚本使用本地源码，不自动拉取远端代码；需要远端新版时先 `git pull`。启动检查为进程持续运行 5 秒，不等同于额度接口验收。
+
+2026-11-14 版本修复零额度字形裁切及 Codex 退出重开后的 `Icon` 已释放异常；无需修改 JIT 调试配置。
 
 ### 开机启动与设置
 

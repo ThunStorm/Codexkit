@@ -31,3 +31,28 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 - `-Live`：通过，真实 App Server 返回 `29% remaining (300 minutes)`；独立 App Server 活动任务为 0。
 - Windows EXE 编译通过；已检查生产渲染器生成的七档图标预览，`0` 字形闭合且完整。
 - 未关闭当前正在使用的 Codex 桌面应用，完整进程退出/重启及 Explorer 托盘最终视觉效果尚需桌面实测；真实额度归零的显示由渲染回归覆盖。
+
+## 2026-11-14 真实重启与一键替换复验
+
+- 独立进程加载实际安装 EXE 内的 `TrayApplicationContext`，执行原始 2 秒定时器、官方进程识别、真实 App Server 和 WinForms 托盘逻辑；不替换进程探测结果、不模拟额度。验证期间暂时停止常驻计量器，完成后恢复正常 EXE，并保留原有启动项路径。
+- `build/lifecycle-20261114-160145.log`：16:01:47 READY（真实额度 91%）；16:01:48 HIDDEN（实际 Codex 进程终止，图标引用已清空）；16:02:03 PASS（实际 Codex 重新启动，图标句柄有效，真实额度恢复为 91%）。同时保存恢复后的图标 PNG。此次控制验证保留 8 秒退出空档，使用进程终止方式，未覆盖所有正常退出菜单路径。
+- 第一轮手工重启未观察到隐藏状态而超时，第二轮探针受宿主退出影响中断，均不计为通过；第三轮从独立 WMI 进程启动后完成上述真实退出/恢复。
+- 从 `cmd.exe` 实际运行 `Update-Windows.cmd` 通过：288 项断言、编译、替换真实安装路径、备份、哈希一致、启动存活检查均成功。默认安装目录含空格，已覆盖该路径情况。
+- `tests/Check-Update.ps1` 通过：保持真实计量器持有单实例互斥量，给临时旧 EXE 添加不影响加载的 PE 尾部标记，执行更新并触发新版启动失败；验证旧 EXE 的不同哈希被完整恢复且 `.new` 清除。
+- 真实接口当前额度非零，未人为耗尽账户；`0` 完整字形仍由七档像素边界回归验证。Explorer 最终托盘视觉未截图确认。
+
+回滚测试（先保持安装版计量器运行）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Check-Update.ps1
+```
+
+真实生命周期复验会退出当前 Codex，先保存工作。为避免测试随宿主退出而被终止，从独立进程启动（在仓库根目录运行）：
+
+```powershell
+$script = (Resolve-Path '.\CodexMenuMeter_WIN\tests\Verify-Lifecycle.ps1').Path
+$command = 'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $script + '" -RestartDesktop'
+Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=$command}
+```
+
+结果写入 `CodexMenuMeter_WIN/build/lifecycle-<时间>.log`，必须包含 READY、HIDDEN、PASS 才通过。省略 `-RestartDesktop` 可手工退出 Codex，探针检测隐藏后自动重开。三分钟内未完成则失败并恢复计量器。
