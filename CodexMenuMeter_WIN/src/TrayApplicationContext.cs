@@ -2,7 +2,6 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Text;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -252,32 +251,26 @@ namespace CodexMenuMeter
 
         private static void DrawFittedText(Graphics graphics, string text, Rectangle bounds, Color foreground)
         {
-            graphics.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;
             using (Brush brush = new SolidBrush(foreground))
-            using (StringFormat format = new StringFormat(StringFormat.GenericTypographic))
+            using (FontFamily family = new FontFamily("Segoe UI"))
+            using (System.Drawing.Drawing2D.GraphicsPath path = new System.Drawing.Drawing2D.GraphicsPath())
             {
-                format.Alignment = StringAlignment.Center;
-                format.LineAlignment = StringAlignment.Center;
-                format.FormatFlags |= StringFormatFlags.NoWrap;
-                for (int pixels = bounds.Height * 2; pixels >= 4; pixels--)
-                {
-                    using (Font font = new Font("Segoe UI", pixels, FontStyle.Bold, GraphicsUnit.Pixel))
-                    {
-                        SizeF measured = graphics.MeasureString(text, font, PointF.Empty, format);
-                        if (measured.Width * 0.84f > bounds.Width) continue;
-                        Rectangle raisedBounds = new Rectangle(bounds.Left, bounds.Top - 2,
-                            bounds.Width, bounds.Height);
-                        float centerX = raisedBounds.Left + raisedBounds.Width / 2f;
-                        float centerY = raisedBounds.Top + raisedBounds.Height / 2f;
-                        System.Drawing.Drawing2D.GraphicsState state = graphics.Save();
-                        graphics.TranslateTransform(centerX, centerY);
-                        graphics.ScaleTransform(0.82f, 1.30f);
-                        graphics.TranslateTransform(-centerX, -centerY);
-                        graphics.DrawString(text, font, brush, raisedBounds, format);
-                        graphics.Restore(state);
-                        return;
-                    }
-                }
+                path.AddString(text, family, (int)FontStyle.Bold, bounds.Height * 2,
+                    PointF.Empty, StringFormat.GenericTypographic);
+                RectangleF ink = path.GetBounds();
+                if (ink.Width <= 0 || ink.Height <= 0) return;
+                // Fit the actual glyph after stretching, including its top and bottom.
+                float scale = Math.Min((bounds.Width - 1) / (ink.Width * 0.82f),
+                    (bounds.Height - 1) / (ink.Height * 1.30f));
+                float scaleX = scale * 0.82f;
+                float scaleY = scale * 1.30f;
+                float left = bounds.Left + (bounds.Width - ink.Width * scaleX) / 2;
+                float top = Math.Max(bounds.Top + 0.5f,
+                    bounds.Top + (bounds.Height - ink.Height * scaleY) / 2 - 2);
+                using (System.Drawing.Drawing2D.Matrix transform = new System.Drawing.Drawing2D.Matrix(
+                    scaleX, 0, 0, scaleY, left - ink.Left * scaleX, top - ink.Top * scaleY))
+                    path.Transform(transform);
+                graphics.FillPath(brush, path);
             }
         }
 
@@ -465,6 +458,7 @@ namespace CodexMenuMeter
         private void Deactivate()
         {
             notifyIcon.Visible = false;
+            notifyIcon.Icon = null;
             if (client != null) client.Dispose();
             client = null;
             desktopPath = null;

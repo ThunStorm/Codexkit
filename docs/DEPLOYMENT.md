@@ -10,6 +10,10 @@
 
 不要把 EXE 放在临时下载目录后开启启动项：启动项会保存该 EXE 的路径。
 
+### 更新
+
+先在托盘菜单退出 CodexMenuMeter，再用新版 EXE 覆盖原文件并启动。2026-11-14 版本修复零额度字形裁切及 Codex 退出重开后的 `Icon` 已释放异常；无需修改 JIT 调试配置。
+
 ### 开机启动与设置
 
 - 首次运行默认在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 写入 `CodexMenuMeter`，无需管理员权限。

@@ -2,6 +2,9 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.Serialization;
+using System.Windows.Forms;
 
 namespace CodexMenuMeter
 {
@@ -9,6 +12,7 @@ namespace CodexMenuMeter
     {
         private static int passed;
 
+        [STAThread]
         public static int Main(string[] args)
         {
             if (args.Length == 1 && args[0] == "--live") return RunLive();
@@ -98,6 +102,7 @@ namespace CodexMenuMeter
                 AssertFalse(CodexProcessMonitor.IsOfficial("ChatGPT", @"C:\Tools\ChatGPT.exe"),
                     "unrelated ChatGPT process excluded");
                 AssertEqual("69", TrayText.Format(69), "quota omits percent sign");
+                AssertEqual("0", TrayText.Format(0), "exhausted quota stays zero");
                 AssertEqual("--", TrayText.Format(null), "unknown quota omits percent sign");
                 AssertFalse(MeterSettings.ParseShowTaskStatusDot(null), "status dot defaults off");
                 AssertTrue(MeterSettings.ParseShowTaskStatusDot(1), "status dot persisted on");
@@ -137,6 +142,12 @@ namespace CodexMenuMeter
                     using (System.Drawing.Icon rendered = TrayIconRenderer.Render("39", false, iconSize))
                         AssertEqual(iconSize, rendered.Width, iconSize + "px renderer frame");
 
+                CheckIconLifecycle();
+                foreach (int iconSize in TrayDpi.SupportedSizes)
+                    foreach (bool showDot in new[] { false, true })
+                        foreach (string text in new[] { "0", "1", "9", "10", "39", "99", "100", "--" })
+                            CheckTextFits(text, iconSize, showDot);
+
                 TaskTracker timedTracker = new TaskTracker();
                 TaskAggregate timedFirst = timedTracker.Update(new[] {
                     new TaskSummary("timed", "Timed", TaskState.Active, null, DateTime.UtcNow)
@@ -175,6 +186,50 @@ namespace CodexMenuMeter
             {
                 Console.Error.WriteLine("FAIL " + error.Message);
                 return 1;
+            }
+        }
+
+        private static void CheckIconLifecycle()
+        {
+            // Avoid startup registration and real CLI processes in this resource-lifetime test.
+            TrayApplicationContext context = (TrayApplicationContext)FormatterServices.GetUninitializedObject(
+                typeof(TrayApplicationContext));
+            BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            using (NotifyIcon tray = new NotifyIcon())
+            {
+                typeof(TrayApplicationContext).GetField("notifyIcon", flags).SetValue(context, tray);
+                MethodInfo deactivate = typeof(TrayApplicationContext).GetMethod("Deactivate", flags);
+                for (int cycle = 0; cycle < 3; cycle++)
+                {
+                    using (Icon icon = TrayIconRenderer.Render("0", false, 20))
+                    {
+                        tray.Icon = icon;
+                        typeof(TrayApplicationContext).GetField("currentIcon", flags).SetValue(context, icon);
+                        tray.Visible = true;
+                        deactivate.Invoke(context, null);
+                        AssertEqual(false, tray.Visible, "deactivate hides tray");
+                        AssertEqual(null, tray.Icon, "deactivate detaches disposed icon");
+                        deactivate.Invoke(context, null);
+                        tray.Visible = true;
+                    }
+                }
+            }
+        }
+
+        private static void CheckTextFits(string text, int size, bool showDot)
+        {
+            const int padding = 128;
+            Rectangle bounds = TrayLayout.Calculate(size, showDot).NumberBounds;
+            bounds.Offset(padding, padding);
+            using (Bitmap bitmap = new Bitmap(size + padding * 2, size + padding * 2))
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            {
+                typeof(TrayIconRenderer).GetMethod("DrawFittedText", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { graphics, text, bounds, Color.White });
+                Rectangle ink = VisibleBounds(bitmap);
+                AssertFalse(ink.IsEmpty, "glyph is visible: " + text);
+                AssertTrue(Contains(bounds, ink), "glyph fits without clipping: " + text + "/" + size + "/" + showDot
+                    + " ink=" + ink + " bounds=" + bounds);
             }
         }
 
