@@ -9,6 +9,8 @@ CodexMenuMeter 是一个原生桌面额度计量器：仅在官方 Codex 桌面�
 
 详细部署与系统配置见 [部署指南](docs/DEPLOYMENT.md)。
 
+本仓库另含独立 macOS 工具 [Moler](Moler_MAC/README.md)，使用 Mole CLI 进行逐项清理、磁盘分析和监控。其构建与测试独立于 CodexMenuMeter。
+
 ## 快速开始
 
 ### Windows 11
